@@ -14,19 +14,20 @@ import {
   formatWhatsAppText,
   slugifyFilename,
 } from '../lib/exporters';
-import { exportFullMoMPdf, exportOnePageBriefPdf } from '../lib/pdfExport';
 
 interface ExportMenuProps {
   meeting: Meeting;
-  onNotify: (message: string, tone?: 'success' | 'error') => void;
+  onNotify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
 export function ExportMenu({ meeting, onNotify }: ExportMenuProps) {
   const [includeTranscript, setIncludeTranscript] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const handleFullPdf = () => {
+  const handleFullPdf = async () => {
     try {
+      onNotify('Preparing PDF…', 'info');
+      const { exportFullMoMPdf } = await import('../lib/pdfExport');
       exportFullMoMPdf(meeting, { includeTranscript });
       onNotify(
         includeTranscript
@@ -39,8 +40,10 @@ export function ExportMenu({ meeting, onNotify }: ExportMenuProps) {
     }
   };
 
-  const handleOnePagePdf = () => {
+  const handleOnePagePdf = async () => {
     try {
+      onNotify('Preparing PDF…', 'info');
+      const { exportOnePageBriefPdf } = await import('../lib/pdfExport');
       exportOnePageBriefPdf(meeting);
       onNotify('Downloaded 1-Page Key Points & Action Items PDF.', 'success');
     } catch (err) {
@@ -121,3 +124,4 @@ export function ExportMenu({ meeting, onNotify }: ExportMenuProps) {
     </div>
   );
 }
+

@@ -5,7 +5,6 @@ import {
   Mic,
   Pause,
   Play,
-  Sparkles,
   Square,
   Upload,
   Users,
@@ -48,6 +47,8 @@ export function CaptureView({
   const [language, setLanguage] = useState<TranscriptionLanguage>(defaultLanguage);
 
   // Recording state
+  const [requesting, setRequesting] = useState(false);
+  const mounted = useRef(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -112,7 +113,9 @@ export function CaptureView({
   };
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       cancelRecordingRef.current = true;
       stopTimer();
       stopMeter();
@@ -182,8 +185,14 @@ export function CaptureView({
       return;
     }
 
+    if (requesting || isRecording) return;
+    setRequesting(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
 
       // Setup live audio meter
@@ -261,6 +270,8 @@ export function CaptureView({
           ? 'Microphone permission was denied. Please allow microphone access in your browser settings.'
           : 'Could not start microphone recording. Check your input device and try again.',
       );
+    } finally {
+      setRequesting(false);
     }
   };
 
@@ -295,7 +306,8 @@ export function CaptureView({
   const acceptedExtensions = ['.mp3', '.wav', '.m4a', '.webm'];
 
   const handleSelectedFile = (file: File | undefined) => {
-    if (!file) return;
+    if (!file || isRecording || requesting || isLoadingSample) return;
+    if (!file.size) { setUploadError('This file is empty. Choose a recording with audio.'); return; }
     setUploadError('');
     setMicError('');
 
@@ -319,37 +331,13 @@ export function CaptureView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-      {/* Intro Header */}
-      <div className="mb-6">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-100">
-          <Sparkles className="h-3.5 w-3.5" />
-          On-Device Whisper · Automatic Minutes
-        </div>
-        <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          Record or upload a meeting
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          When recording stops, Cadence automatically transcribes audio in your browser (English &amp;
-          Bahasa Melayu) and builds structured Minutes of Meeting ready to export as PDF or WhatsApp text.
-        </p>
-      </div>
-
+    <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7">
+      <h1 className="text-2xl font-bold tracking-tight">Record or upload a meeting</h1>
+      <p className="mt-2 mb-4 text-sm text-slate-600">Get a transcript and editable minutes in English or Bahasa Melayu. Ask everyone before recording.</p>
       {/* Optional Meeting Details Card */}
-      <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Meeting Details <span className="font-normal normal-case text-slate-400">(optional — editable anytime)</span>
-          </h2>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
-          >
-            Model: whisper-{whisperModel}
-          </button>
-        </div>
-
+      <details className="my-4 rounded-xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Meeting details and language <span className="font-normal text-slate-500">(optional)</span></summary>
+        <button type="button" className="my-2 text-sm text-indigo-700" onClick={onOpenSettings}>Model: Whisper {whisperModel}</button>
         <div className="grid gap-3.5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-xs font-medium text-slate-700">Meeting Title</span>
@@ -421,36 +409,20 @@ export function CaptureView({
             )}
           </label>
         </div>
-      </section>
+      </details>
 
       {/* Live Microphone Recording Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
         {!isRecording ? (
           <div className="flex flex-col items-center">
             <button
               type="button"
               onClick={handleStartRecording}
-              disabled={isLoadingSample}
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-200 hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50"
-              aria-label="Start live microphone recording"
-            >
-              <Mic className="h-7 w-7" />
-            </button>
-            <h3 className="mt-4 text-base font-semibold text-slate-900">
-              Start live recording
-            </h3>
-            <p className="mt-1 max-w-md text-xs text-slate-500">
-              Pause or resume anytime. Clicking <strong>Stop &amp; Generate Minutes</strong> automatically
-              starts transcription and builds your Minutes of Meeting.
-            </p>
-            <button
-              type="button"
-              onClick={handleStartRecording}
-              disabled={isLoadingSample}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors disabled:opacity-50"
+              disabled={requesting || isLoadingSample}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors disabled:opacity-50"
             >
               <Mic className="h-4 w-4" />
-              Start Recording
+              {requesting ? 'Waiting for microphone permission…' : 'Start recording'}
             </button>
           </div>
         ) : (
@@ -529,7 +501,7 @@ export function CaptureView({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`sm:col-span-2 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+          className={`sm:col-span-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
             isDragging
               ? 'border-indigo-500 bg-indigo-50'
               : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/70'
@@ -556,47 +528,44 @@ export function CaptureView({
           </p>
           <button
             type="button"
-            disabled={isRecording || isLoadingSample}
+            disabled={requesting || isRecording || isLoadingSample}
             onClick={() => fileInputRef.current?.click()}
             className="mt-3 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
           >
             Browse Audio File
           </button>
           {uploadError && (
-            <p className="mt-2.5 text-xs font-medium text-rose-600">{uploadError}</p>
+            <p role="alert" className="mt-2.5 text-xs font-medium text-rose-600">{uploadError}</p>
           )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5">
+        <div className="flex flex-col justify-between rounded-xl border border-indigo-100 bg-indigo-50/60 p-5">
           <div>
-            <span className="inline-flex items-center rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
-              Quick Test
-            </span>
+
             <h3 className="mt-2.5 text-sm font-semibold text-slate-900">
-              Try AMI Meeting Sample
+              Example meeting
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              23-second excerpt from ES2002a (AMI Meeting Corpus, CC BY 4.0) to test instant
-              transcription, minutes &amp; PDF export.
+              23 seconds from the AMI Meeting Corpus (ES2002a, CC BY 4.0).
             </p>
           </div>
 
           <button
             type="button"
-            disabled={isRecording || isLoadingSample}
+            disabled={requesting || isRecording || isLoadingSample}
             onClick={() =>
               onTryAmiSample(buildMetadata('AMI Project Finance Sample (ES2002a)'))
             }
             className="mt-4 w-full rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-600 hover:text-white transition-colors disabled:opacity-60"
           >
-            {isLoadingSample ? 'Downloading sample...' : 'Run 23s Sample'}
+            {isLoadingSample ? 'Downloading sample...' : 'Run 23s sample'}
           </button>
         </div>
       </div>
 
-      <p className="mt-5 text-center text-[11px] text-slate-400">
+      <p className="mt-5 text-center text-xs text-slate-600">
         Audio stays private on your device. First run downloads the Whisper model from Hugging Face
-        and caches it in your browser. Please obtain consent before recording others.
+        and caches it in this browser.
       </p>
     </div>
   );

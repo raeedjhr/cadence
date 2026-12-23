@@ -87,11 +87,11 @@ export const AudioPlayer = forwardRef<AudioPlayerHandle, AudioPlayerProps>(
     };
 
     return (
-      <div className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+      <div className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
         <audio
           ref={audioRef}
           src={audioUrl}
-          preload="metadata"
+          preload="none"
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) setDuration(d);

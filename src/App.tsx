@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   FileText,
   Menu,
@@ -16,6 +16,7 @@ import {
   type WorkerProgressEvent,
 } from './types/meeting';
 import {
+  buildSearchText,
   clearAllMeetings,
   deleteMeeting,
   getMeetingAudio,
@@ -80,14 +81,6 @@ export default function App() {
     [],
   );
 
-  const refreshMeetings = useCallback(
-    async (query = searchQuery) => {
-      const rows = await listMeetings(query);
-      setMeetings(rows);
-    },
-    [searchQuery],
-  );
-
   // Initial load & recover any meetings interrupted by tab reload
   useEffect(() => {
     let cancelled = false;
@@ -114,22 +107,15 @@ export default function App() {
       if (!cancelled) {
         setMeetings(recovered);
       }
-    })();
+    })().catch(() => notify('Meeting history is unavailable. Check your browser storage permissions.', 'error'));
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Re-filter meetings when search query changes
-  useEffect(() => {
-    let cancelled = false;
-    listMeetings(searchQuery).then((rows) => {
-      if (!cancelled) setMeetings(rows);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [searchQuery]);
+  const index = useMemo(() => meetings.map(buildSearchText), [meetings]);
+  const tokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = tokens.length ? meetings.filter((_, i) => tokens.every(t => index[i].includes(t))) : meetings;
 
   const selectedMeeting = meetings.find((m) => m.id === selectedId) ?? null;
 
@@ -288,8 +274,15 @@ export default function App() {
         minutes: null,
       };
 
-      await saveMeetingAudio(newMeeting.id, blob);
-      const saved = await saveMeeting(newMeeting);
+      let saved: Meeting;
+      try {
+        await saveMeetingAudio(newMeeting.id, blob);
+        saved = await saveMeeting(newMeeting);
+      } catch {
+        await deleteMeeting(newMeeting.id).catch(() => {});
+        notify('Could not save audio. Check browser storage and try again.', 'error');
+        return;
+      }
       setSearchQuery('');
       upsertMeetingInState(saved);
       setSelectedId(saved.id);
@@ -297,7 +290,7 @@ export default function App() {
 
       void runPipeline(saved, blob);
     },
-    [runPipeline, settings.whisperModel, upsertMeetingInState],
+    [runPipeline, settings.whisperModel, upsertMeetingInState, notify],
   );
 
   const handleTryAmiSample = useCallback(
@@ -425,7 +418,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       <Sidebar
-        meetings={meetings}
+        meetings={matches}
         selectedId={selectedId}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -435,7 +428,7 @@ export default function App() {
         }}
         onNewMeeting={() => {
           setSelectedId(null);
-          void refreshMeetings(searchQuery);
+          setSearchQuery('');
         }}
         onDeleteMeeting={handleDeleteMeeting}
         onOpenSettings={() => setSettingsOpen(true)}

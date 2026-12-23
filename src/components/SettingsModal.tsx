@@ -56,12 +56,8 @@ export function SettingsModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <dialog ref={node=>{if(node && !node.open) node.showModal()}} onCancel={onClose} aria-labelledby="settings-title" className="m-auto max-h-[90dvh] w-[min(94vw,32rem)] rounded-xl backdrop:bg-slate-900/40">
       <div
-        role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
         onClick={(e) => e.stopPropagation()}
@@ -210,6 +206,6 @@ export function SettingsModal({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -72,7 +72,7 @@ export function saveSettings(settings: AppSettings): AppSettings {
   return clean;
 }
 
-function buildSearchText(meeting: Meeting): string {
+export function buildSearchText(meeting: Meeting): string {
   const parts: string[] = [
     meeting.title,
     ...meeting.attendees,

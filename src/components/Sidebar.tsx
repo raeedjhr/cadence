@@ -258,7 +258,7 @@ export function Sidebar({
 
         <div className="flex items-center gap-1.5 px-2.5 text-[10px] font-medium text-slate-400">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-          <span>100% On-Device · IndexedDB</span>
+          <span>Saved in this browser</span>
         </div>
       </div>
     </div>
@@ -273,15 +273,15 @@ export function Sidebar({
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <dialog aria-label="Meetings" ref={node=>{if(node && !node.open) node.showModal()}} onCancel={onCloseMobile} className="fixed inset-0 z-50 h-dvh max-h-none w-full max-w-none bg-transparent lg:hidden">
           <div
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-900/40"
             onClick={onCloseMobile}
           />
           <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
             {sidebarContent}
           </aside>
-        </div>
+        </dialog>
       )}
     </>
   );

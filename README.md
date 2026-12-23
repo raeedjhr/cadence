@@ -1,5 +1,7 @@
 # Cadence — Meeting Minutes & On-Device Transcription
 
+Start recording or browse for audio on the first screen. Expand **Meeting details and language** to set the title, date, attendees or transcription language. The first transcription needs a network connection to fetch Whisper. Search filters the sidebar while leaving the current meeting open. PDF tools load at export time.
+
 Cadence is a **meeting-only**, 100% client-side web app that records or uploads meeting audio, transcribes it directly inside your browser using Whisper, and automatically generates structured **Minutes of Meeting (MoM)** ready to export as printable PDFs, WhatsApp-ready text, or Markdown.
 
 **Live App:** [https://raeedjhr.github.io/cadence/](https://raeedjhr.github.io/cadence/)
